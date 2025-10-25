@@ -104,3 +104,43 @@ exports.createOrder = async (req, res) => {
         res.status(400).json({ message: error.message || 'Không thể tạo đơn hàng.' });
     }
 };
+
+// @desc    Lấy lịch sử đơn hàng của user
+// @route   GET /api/orders/myorders
+// @access  Private
+exports.getMyOrders = async (req, res) => {
+    try {
+        const orders = await Order.find({ buyer: req.user._id })
+                                  .sort({ createdAt: -1 }); // Mới nhất lên đầu
+        res.status(200).json(orders);
+    } catch (error) {
+        console.error('Lỗi khi lấy lịch sử đơn hàng:', error);
+        res.status(500).json({ message: 'Lỗi máy chủ.' });
+    }
+};
+
+
+// @desc    Lấy chi tiết 1 đơn hàng
+// @route   GET /api/orders/:id
+// @access  Private
+exports.getOrderById = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id)
+                                 .populate('orderItems.product', 'images title'); // Lấy ảnh/tên gốc nếu cần
+        
+        if (!order) {
+            return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
+        }
+        
+        // Bảo mật: Đảm bảo chỉ chủ đơn hàng mới xem được
+        if (order.buyer.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ message: 'Bạn không có quyền xem đơn hàng này.' });
+        }
+        
+        res.status(200).json(order);
+
+    } catch (error) {
+        console.error('Lỗi khi lấy chi tiết đơn hàng:', error);
+        res.status(500).json({ message: 'Lỗi máy chủ.' });
+    }
+};
